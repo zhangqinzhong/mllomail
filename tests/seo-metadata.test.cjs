@@ -18,12 +18,40 @@ const config = load('app/i18n/config.ts');
 function setup(env = { NEXT_PUBLIC_BASE_URL: 'https://zclaude.com/' }) {
   const siteUrl = load('app/lib/site-url.mjs', {}, env);
   const seo = load('app/lib/seo.ts', { '@/i18n/config': config, './site-url.mjs': siteUrl }, env);
+  const jsx = (tag, props) => ({ tag, props });
   const modules = {
     '@/i18n/config': config, '@/lib/seo': seo,
+    'react/jsx-runtime': { jsx, jsxs: jsx },
     'next-intl/server': { getTranslations: async () => key => key }
   };
   return { seo, page: path => load(`app/[locale]/${path}`, modules), route: path => load(`app/${path}`, modules) };
 }
+
+test('localized legal pages render translated titles and body sections', async () => {
+  const { page } = setup();
+  function headings(node) {
+    if (Array.isArray(node)) return node.flatMap(headings);
+    if (node?.tag === 'h2') return [node.props.children];
+    return node?.props ? headings(node.props.children) : [];
+  }
+  for (const [path, expected] of [
+    ['privacy', { ko: ['개인정보처리방침', '처리하는 정보'], ja: ['プライバシーポリシー', '取り扱う情報'], 'zh-TW': ['隱私權政策', '我們處理的資訊'] }],
+    ['terms', { ko: ['서비스 이용약관', '서비스 내용'], ja: ['利用規約', 'サービスの内容'], 'zh-TW': ['服務條款', '帳戶責任'] }],
+  ]) {
+    const route = page(path + '/page.tsx');
+    const { title: englishTitle, description: englishDescription } = await route.generateMetadata({ params: Promise.resolve({ locale: 'en' }) });
+    for (const [locale, [label, section]] of Object.entries(expected)) {
+      const params = Promise.resolve({ locale });
+      const metadata = await route.generateMetadata({ params });
+      assert.equal(metadata.title, label + ' | MlloMail');
+      assert.notEqual(metadata.title, englishTitle);
+      assert.notEqual(metadata.description, englishDescription);
+      const rendered = headings(await route.default({ params }));
+      assert.equal(rendered.length, 7);
+      assert.ok(rendered.includes(section));
+    }
+  }
+});
 
 test('canonical URLs follow actual public routing for every locale', () => {
   const { seo } = setup();
