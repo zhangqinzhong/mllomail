@@ -1,27 +1,30 @@
 import { staticPageRoutes } from './static-pages.mjs'
 import { buildApiRuntime } from './build-api-runtime.mjs'
+import { createRequire } from 'node:module'
+import { getSiteBaseUrl } from '../app/lib/site-url.mjs'
 import { build } from 'esbuild'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
-import { dirname, resolve } from "node:path"
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { resolve } from "node:path"
 
+const require = createRequire(import.meta.url)
+const { loadEnvConfig } = createRequire(require.resolve('next'))('@next/env')
+loadEnvConfig(process.cwd())
+const siteOrigin = getSiteBaseUrl()
+const pagesDomain = `${process.env.PROJECT_NAME || 'mllomail'}.pages.dev`
+const pagesAlias = new URL(siteOrigin).protocol === 'https:' ? pagesDomain : null
 const outputDir = resolve(".vercel/output/static")
 const routesPath = resolve(outputDir, "_routes.json")
-const staticAssets = ["/oauth-home.html"]
-// Only real public files bypass Functions. Never exclude API or account routes.
-const staticRoutes = ["/oauth-home", ...readdirSync(resolve("public"), { withFileTypes: true })
-  .filter(entry => !entry.name.startsWith("_") && !entry.name.startsWith("."))
-  .map(entry => `/${entry.name}${entry.isDirectory() ? "/*" : ""}`)]
+// The OAuth HTML and discovery files pass through the canonical host check.
+const staticRoutes = readdirSync(resolve("public"), { withFileTypes: true })
+  .filter(entry => !entry.name.startsWith("_") && !entry.name.startsWith(".") && entry.name !== "oauth-home.html")
+  .map(entry => `/${entry.name}${entry.isDirectory() ? "/*" : ""}`)
 
 if (!existsSync(outputDir)) {
   throw new Error(`Cloudflare Pages output directory does not exist: ${outputDir}`)
 }
 
-for (const asset of staticAssets) {
-  const source = resolve("public", asset.slice(1))
-  const destination = resolve(outputDir, asset.slice(1))
-  mkdirSync(dirname(destination), { recursive: true })
-  copyFileSync(source, destination)
-}
+const oauthHome = readFileSync(resolve("public/oauth-home.html"), "utf8")
+writeFileSync(resolve(outputDir, "oauth-home.html"), oauthHome.replaceAll("https://zclaude.com", siteOrigin))
 
 copyFileSync(resolve("public/_headers"), resolve(outputDir, "_headers"))
 
@@ -37,6 +40,9 @@ for (const route of staticRoutes) {
     routes.exclude.push(route)
   }
 }
+routes.exclude = routes.exclude.filter(route => ![
+  '/oauth-home', '/oauth-home.html', '/robots.txt', '/sitemap.xml',
+].includes(route))
 
 writeFileSync(routesPath, `${JSON.stringify(routes, null, 2)}\n`)
 console.log(`Prepared static asset routes: ${staticRoutes.join(", ")}`)
@@ -66,14 +72,20 @@ await build({entryPoints:['scripts/mail-poll-router.mjs'], outfile:resolve(worke
 await buildApiRuntime(workerDir)
 writeFileSync(entryPath, `// mllomail-public-router
 import { legacyPageRedirect } from './legacy-page-redirects.mjs';
-import { servePublicPage } from './public-router.mjs';
+import { canonicalPageRedirect, servePublicPage } from './public-router.mjs';
 import { serveApi, authorizeStaticPage } from './api-runtime.mjs';
 import { serveMailPoll } from './mail-poll-router.mjs';
 const routes = ${JSON.stringify(publicPaths)};
+const siteOrigin = ${JSON.stringify(siteOrigin)};
+const pagesAlias = ${JSON.stringify(pagesAlias)};
 let firstRequest = true;
 export default {
   async fetch(request, env, ctx) {
     if (firstRequest) { firstRequest=false; console.info("mllomail:isolate-first-request"); }
+    const canonical = canonicalPageRedirect(request, siteOrigin, pagesAlias);
+    if (canonical) return canonical;
+    const url = new URL(request.url);
+    if (url.pathname === '/oauth-home') return env.ASSETS.fetch(request);
     const legacy = legacyPageRedirect(request);
     if (legacy) return legacy;
     const guard = await authorizeStaticPage(request, env, ctx);
@@ -86,7 +98,6 @@ export default {
     }
     const api = await serveApi(request, env, ctx);
     if (api) return api;
-    const url = new URL(request.url);
     if (url.pathname === '/_next/image') {
       const { default: next } = await import('./next-handler.js');
       return next.fetch(request, env, ctx);

@@ -11,6 +11,10 @@ export const LOCALE_LABELS: Record<Locale, string> = {
 
 export const defaultLocale: Locale = 'en'
 
+export function localeHomePath(locale: Locale): string {
+  return locale === defaultLocale ? "/" : `/${locale}`
+}
+
 export const i18n = {
   locales,
   defaultLocale,

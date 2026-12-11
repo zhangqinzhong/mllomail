@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { getPageAlternates } from "@/lib/seo"
+import { getPageAlternates, indexableRobots } from "@/lib/seo"
 import { Header } from "@/components/layout/header"
 import { Shield, Share2, Clock, Code2 } from "lucide-react"
 import { ActionButton } from "@/components/home/action-button"
@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const alternates = getPageAlternates(locale as Locale)
   return {
     alternates,
+    robots: indexableRobots,
     openGraph: {
       type: "website",
       locale: locale === "zh-CN" ? "zh_CN" : locale === "zh-TW" ? "zh_TW" : locale,

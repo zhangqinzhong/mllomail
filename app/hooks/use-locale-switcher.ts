@@ -3,7 +3,7 @@
 import { useCallback } from "react"
 import { useLocale } from "next-intl"
 import { usePathname, useRouter } from "next/navigation"
-import { i18n, type Locale } from "@/i18n/config"
+import { i18n, localeHomePath, type Locale } from "@/i18n/config"
 
 export function useLocaleSwitcher() {
   const locale = useLocale()
@@ -23,7 +23,9 @@ export function useLocaleSwitcher() {
         segments.splice(1, 0, newLocale)
       }
 
-      router.push(segments.join("/"))
+      router.push(segments.length === 2 || (segments.length === 3 && !segments[2])
+        ? localeHomePath(newLocale)
+        : segments.join("/"))
       router.refresh()
     },
     [locale, pathname, router]

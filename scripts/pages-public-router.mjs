@@ -1,3 +1,30 @@
+export function canonicalPageRedirect(request, siteOrigin, pagesHostname) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null
+
+  const url = new URL(request.url)
+  const pathname = url.pathname.replace(/\/$/, '') || '/'
+  const page = pathname.replace(/\.html$/, '')
+  const localized = /^\/(en|zh-CN|zh-TW|ja|ko)(?:\/(privacy|terms|about))?$/.exec(page)
+  let destination
+
+  if (localized) {
+    const [, locale, section] = localized
+    destination = !section || section === 'about' ? (locale === 'en' ? '/' : `/${locale}`) : page
+  } else if (page === '/about') {
+    destination = '/'
+  } else if (page === '/privacy' || page === '/terms') {
+    destination = `/en${page}`
+  } else if (['/', '/oauth-home', '/robots.txt', '/sitemap.xml'].includes(page)) {
+    destination = page
+  } else {
+    return null
+  }
+
+  const origin = url.hostname === pagesHostname ? siteOrigin : url.origin
+  if (url.pathname === destination && origin === url.origin) return null
+  return Response.redirect(new URL(destination + url.search, origin), 308)
+}
+
 // Serve only build-verified public pages without loading the Next.js runtime.
 // Account pages and APIs always use the original authenticated application.
 export function publicPagePath(request, routes) {

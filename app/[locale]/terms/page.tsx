@@ -1,7 +1,7 @@
-import { getPageAlternates } from "@/lib/seo"
+import { getPageAlternates, indexableRobots } from "@/lib/seo"
 import Link from "next/link"
 import type { Metadata } from "next"
-import { i18n, type Locale } from "@/i18n/config"
+import { i18n, localeHomePath, type Locale } from "@/i18n/config"
 import { LegalFooter } from "@/components/layout/legal-footer"
 
 // Public pages are rendered at build time; account state is fetched client-side.
@@ -59,6 +59,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     title: `${content.title} | MlloMail`,
     description: content.intro,
     alternates,
+    robots: indexableRobots,
     openGraph: {
       type: "website",
       title: `${content.title} | MlloMail`,
@@ -77,7 +78,7 @@ export default async function TermsPage({ params }: { params: Promise<{ locale: 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900">
       <main className="container mx-auto max-w-3xl px-5 py-12 sm:py-16">
-        <Link className="text-sm text-primary hover:underline" href={`/${locale}`}>
+        <Link className="text-sm text-primary hover:underline" href={localeHomePath(locale)}>
           ← {content.home}
         </Link>
         <article className="mt-7 rounded-2xl border bg-background p-6 shadow-sm sm:p-10">

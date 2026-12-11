@@ -13,6 +13,15 @@ setup()
 const withNextIntl = createNextIntlPlugin('./app/i18n/request.ts')
 
 const nextConfig = {
+  async redirects() {
+    return [
+      { source: '/en', destination: '/', permanent: true },
+      { source: '/en/about', destination: '/', permanent: true },
+      { source: '/about', destination: '/', permanent: true },
+      { source: '/:locale(zh-CN|zh-TW|ja|ko)/about', destination: '/:locale', permanent: true },
+      { source: '/:page(privacy|terms)', destination: '/en/:page', permanent: true },
+    ];
+  },
   images: {
     remotePatterns: [
       {

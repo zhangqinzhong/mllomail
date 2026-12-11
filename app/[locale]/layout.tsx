@@ -56,14 +56,7 @@ export async function generateMetadata({
     authors: [{ name: "MlloMail" }],
     creator: "MlloMail",
     publisher: "MlloMail",
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-      },
-    },
+    robots: { index: false, follow: true },
     openGraph: {
       type: "website",
       locale: locale === "zh-CN" ? "zh_CN" : locale === "zh-TW" ? "zh_TW" : locale,
